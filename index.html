@@ -39,7 +39,7 @@ a{color:var(--pri)}
 .tally b{display:block;font-size:20px;font-weight:400;color:var(--onPriC)}
 .tally span{font-size:13px;color:#1F4434}
 
-main{padding:10px 16px calc(110px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;min-height:50vh}
+main{padding:10px 16px calc(184px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;min-height:50vh}
 .daily{background:var(--card);border-radius:16px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hab{border:1px solid var(--outline);color:var(--ink2);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:500}
 .hab.on{border-color:var(--sec);background:var(--sec);color:var(--onSec)}
@@ -75,6 +75,16 @@ main{padding:10px 16px calc(110px + env(safe-area-inset-bottom));display:flex;fl
 .hint{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 110px);z-index:55;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px}
 
 .fab{position:fixed;right:16px;bottom:calc(100px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:16px;background:var(--priC);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(25,29,25,.18);z-index:30}
+.fab.inbox{right:auto;left:16px;background:var(--surf1);box-shadow:inset 0 0 0 1px #C2C9BE,0 2px 6px rgba(25,29,25,.14)}
+.ib{display:flex;gap:12px;align-items:center;background:#FFFFFF;border-radius:16px;padding:12px 8px 12px 16px;touch-action:pan-y;transition:transform .15s}
+.plan{min-height:36px;border:1px solid var(--outline);border-radius:18px;color:var(--pri);font-size:13px;font-weight:500;padding:0 14px}
+.cap{display:flex;gap:8px;align-items:center;margin:6px 16px 0}
+.cap input{flex:1;min-width:0;height:52px;border:1px solid var(--outline);border-radius:26px;padding:0 18px;font-size:15px;background:none;outline:0}
+.cap input:focus{border:2px solid var(--pri);padding:0 17px}
+.cap button{width:52px;height:52px;border-radius:26px;background:var(--pri);display:flex;align-items:center;justify-content:center;flex:0 0 52px}
+.dd{flex:1;border:1px solid #C2C9BE;border-radius:12px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:500;color:var(--ink2);min-width:0}
+.dd b{font-size:15px;font-weight:400;color:var(--ink)}
+.dd.on{background:var(--pri);border-color:var(--pri);color:#fff}.dd.on b{color:#fff}
 .daybar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surf1);display:flex;gap:2px;padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
 .day{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 6px;border-radius:16px;color:var(--ink2);min-height:70px}
 .day.sel{background:var(--sec);color:var(--onSec)}
@@ -121,6 +131,7 @@ main{padding:10px 16px calc(110px + env(safe-area-inset-bottom));display:flex;fl
 .sw.on i{left:24px;top:4px;width:24px;height:24px;border-radius:12px;background:#fff}
 .acct{margin:8px 16px 0;background:var(--surf1);border-radius:20px;padding:14px 16px;display:flex;align-items:center;gap:14px}
 .toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:90;font-size:14px;max-width:90vw}
+.toast.up{bottom:auto;top:calc(env(safe-area-inset-top) + 16px)}
 .signin{max-width:440px;margin:0 auto;padding:60px 24px;display:flex;flex-direction:column;gap:16px}
 @media (prefers-reduced-motion: reduce){ .sw i{transition:none} }
 
@@ -169,7 +180,7 @@ const DEFAULT_PEOPLE = [
   {id:"allison", name:"Allison", login:"teamweallison", updatedAt:1}
 ];
 const CONTEXTS = ["@Home","@Errands","@Phone","@Computer"];
-const REVIEW_ITEMS = ["Clear my inbox (paper, email, texts) into tasks","Check deadlines for the next two weeks","Move carried-over tasks to a real day","Look at next week and spread the load","Pick this week's top 3"];
+const REVIEW_ITEMS = ["Empty the Inbox","Check deadlines for the next two weeks","Move carried-over tasks to a real day","Look at next week and spread the load","Pick this week's top 3"];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const now = () => Date.now();
@@ -252,11 +263,13 @@ function occDates(t, from, to){
   }
   return out;
 }
+const isInbox = t => !t.deleted && (!(t.owners || []).length || !t.execDate);
+const inboxItems = () => data.tasks.filter(isInbox).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
 const isDone = (key, pid = me()) => !!data.logs.done[key]?.[pid]?.v;
 function taskItems(from, to){
   const items = [];
   for (const t of data.tasks){
-    if (t.deleted) continue;
+    if (t.deleted || isInbox(t)) continue;
     if (t.repeat){
       const set = new Set(occDates(t, from, to));
       for (const [d,o] of Object.entries(t.occ || {})) if (o.move && diffDays(from,o.move) >= 0 && diffDays(o.move,to) >= 0) set.add(d);
@@ -441,6 +454,8 @@ const ICON = {
   back:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="#191D19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   check:`<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   grip:`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="1.6" fill="#74796F"/><circle cx="15" cy="7" r="1.6" fill="#74796F"/><circle cx="9" cy="12" r="1.6" fill="#74796F"/><circle cx="15" cy="12" r="1.6" fill="#74796F"/><circle cx="9" cy="17" r="1.6" fill="#74796F"/><circle cx="15" cy="17" r="1.6" fill="#74796F"/></svg>`,
+  inbox:`<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l2.2-7.2A1.5 1.5 0 0 1 7.6 4.8h8.8a1.5 1.5 0 0 1 1.4 1L20 13v5.2a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 18.2z" fill="none" stroke="#1F4434" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 13h4.5l1.3 2.2h4.4L15.5 13H20" fill="none" stroke="#1F4434" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+  plusw:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/></svg>`,
   plus:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#0E2E20" stroke-width="2.2" stroke-linecap="round"/></svg>`,
   trash:`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="#434840" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   chev:`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#434840" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -521,6 +536,7 @@ function renderDay(){
     <div class="datenav"><button class="iconbtn" data-act="prev" aria-label="Previous day">${ICON.left}</button><div class="lbl">${date === td ? "Today" : esc(fmtDay(date))}</div><button class="iconbtn" data-act="next" aria-label="Next day">${ICON.right}</button></div>
     <div class="tally"><div class="paw">${ICON.paw}</div><div><b>${t.day} done today</b><span>${t.week} this week · ${cheer(t.day)}</span></div></div>
     <main id="list">${list}</main>
+    <button class="fab inbox" id="inboxBtn" aria-label="Inbox">${ICON.inbox}</button>
     <button class="fab" id="fab" aria-label="New task">${ICON.plus}</button>
     <nav class="daybar" aria-label="Next 7 days">${bar}</nav>`;
 }
@@ -558,6 +574,59 @@ function renderSettings(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 12px"><button class="btn" data-act="export">Export backup</button><button class="btn warn" data-act="reset">Reset this device</button></div>
   </div>`;
 }
+function renderInbox(){
+  const items = inboxItems();
+  const ago = ts => { if (!ts) return ""; const d = dstr(new Date(ts)), n = diffDays(d, today()); return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 7 ? `${n} days ago` : fmtShort(d); };
+  return `<div class="page">
+    <div class="top" style="gap:4px;padding-left:8px"><button class="iconbtn" data-act="back" aria-label="Back to schedule">${ICON.back}</button><h1>Inbox</h1><span style="font-size:13px;color:#434840;padding-right:8px">Shared · ${items.length} item${items.length === 1 ? "" : "s"}</span></div>
+    <form class="cap" id="capForm"><label for="capIn" class="sr">Capture something</label><input id="capIn" placeholder="Capture something…" enterkeyhint="done" autocomplete="off"><button type="submit" aria-label="Add to Inbox">${ICON.plusw}</button></form>
+    <p style="margin:8px 28px 0;font-size:12px;color:#74796F">Just type and tap +. No owner or day needed.</p>
+    <div id="inboxList" style="padding:16px 16px 0;display:flex;flex-direction:column;gap:8px">${items.map(t => `<div class="ib" data-iid="${t.id}"><div class="body" data-act="plan" style="flex:1"><div class="ttl">${esc(t.title)}</div><div class="sub">${esc(person(t.createdBy)?.name || "")}${t.createdAt ? " · " + ago(t.createdAt) : ""}${t.owners.length ? " · " + esc(t.owners.map(p => p === me() ? "you" : person(p).name).join(" & ")) : ""}${t.execDate ? " · " + esc(fmtShort(t.execDate)) : ""}</div></div><button class="plan" data-act="plan">Plan</button></div>`).join("") || `<div class="empty">Inbox is empty. Nice.</div>`}</div>
+    ${items.length ? `<p class="hintp" style="margin-top:16px">Tap Plan to give an item an owner and a day. Swipe left on an item to delete it.</p>` : ""}
+  </div>`;
+}
+function bindInbox(){
+  $("#capForm").onsubmit = e => { e.preventDefault(); const v = $("#capIn").value.trim(); if (!v) return;
+    data.tasks.push({id:uid(), title:v, type:"task", owners:[], context:"", execDate:null, time:"", deadline:null, hours:0, repeat:null, notes:"", createdBy:me(), createdAt:now(), updatedAt:now(), occ:{}, order:null, deleted:false});
+    commit(); toast("Added to Inbox"); setTimeout(() => { const i = $("#capIn"); if (i) i.focus(); }, 30); };
+  let st = null;
+  const L = $("#inboxList");
+  L.addEventListener("touchstart", e => { const el = e.target.closest(".ib"); if (!el) return; const t = e.touches[0]; st = {el, x:t.clientX, y:t.clientY}; }, {passive:true});
+  L.addEventListener("touchmove", e => { if (!st) return; const dx = e.touches[0].clientX - st.x; if (dx < 0 && Math.abs(e.touches[0].clientY - st.y) < 40) st.el.style.transform = `translateX(${dx}px)`; }, {passive:true});
+  L.addEventListener("touchend", e => { if (!st) return; const dx = e.changedTouches[0].clientX - st.x, el = st.el; st = null;
+    if (dx < -90){ inboxDelete(el.dataset.iid); } else el.style.transform = ""; }, {passive:true});
+}
+function inboxDelete(id){
+  const t = findTask(id); if (!t) return;
+  t.deleted = true; t.updatedAt = now(); commit();
+  toast(`Deleted “${t.title}”`);
+}
+function openPlan(id){
+  const t = findTask(id); if (!t) return;
+  let owners = new Set(t.owners), date = t.execDate || "";
+  const td = today(), ppl = [{id:me(), name:"Me"}, ...others()];
+  const days = Array.from({length:7}, (_, i) => addDays(td, i + 2));
+  const draw = () => {
+    sheet(`<div class="handle"></div><div><h2>${esc(t.title)}</h2><p style="margin:4px 0 0;font-size:13px;color:#434840">Captured by ${esc(person(t.createdBy)?.name || "someone")}</p></div>
+    <div><p class="plab">Who</p><div class="chips" id="p_who">${ppl.map(p => `<button class="fc ${owners.has(p.id) ? "on" : ""}" data-v="${p.id}">${owners.has(p.id) ? ICON.check : ""}${esc(p.name)}</button>`).join("")}</div></div>
+    <div><p class="plab">Which day</p><div class="chips" id="p_quick"><button class="fc ${date === td ? "on" : ""}" data-d="${td}">Today</button><button class="fc ${date === addDays(td,1) ? "on" : ""}" data-d="${addDays(td,1)}">Tomorrow</button>
+      <label class="fc ${date && !days.includes(date) && date !== td && date !== addDays(td,1) ? "on" : ""}" style="position:relative">${date && !days.includes(date) && date !== td && date !== addDays(td,1) ? esc(fmtShort(date)) : "Pick a date…"}<input type="date" id="p_pick" value="${date}" style="position:absolute;inset:0;opacity:0;width:100%"></label></div>
+      <div style="display:flex;gap:4px;margin-top:8px" id="p_days">${days.map(d => { const D = pdate(d); return `<button class="dd ${d === date ? "on" : ""}" data-d="${d}">${DOW[D.getDay()]}<b>${D.getDate()}</b></button>`; }).join("")}</div></div>
+    <button class="textbtn" id="p_more">More details (type, context, estimate, deadline)</button>
+    <div class="btns" style="align-items:center"><button class="btn warn" id="p_del">Delete</button><span style="flex:1"></span><button class="btn" id="p_keep">Keep in Inbox</button><button class="btn fill" id="p_go">Schedule</button></div>`);
+    const M = $("#modal");
+    M.querySelector("#p_who").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; owners.has(b.dataset.v) ? owners.delete(b.dataset.v) : owners.add(b.dataset.v); draw(); };
+    M.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { date = date === b.dataset.d ? "" : b.dataset.d; draw(); });
+    M.querySelector("#p_pick").onchange = e => { date = e.target.value; draw(); };
+    const apply = () => { t.owners = [...owners]; t.execDate = date || null; t.updatedAt = now(); };
+    M.querySelector("#p_keep").onclick = () => { apply(); closeSheet(); commit(); toast("Kept in Inbox"); };
+    M.querySelector("#p_go").onclick = () => { if (!owners.size || !date){ toast(!owners.size && !date ? "Pick who and a day" : !owners.size ? "Pick who" : "Pick a day"); return; }
+      apply(); if (t.type === "due" && !t.deadline) t.deadline = date; closeSheet(); commit(); toast(`Scheduled for ${date === td ? "today" : fmtDay(date)}`); };
+    M.querySelector("#p_del").onclick = () => { closeSheet(); inboxDelete(t.id); };
+    M.querySelector("#p_more").onclick = () => { apply(); data.updatedAt = now(); sv(LS.data, data); closeSheet(); openEditor(t.id); };
+  };
+  draw();
+}
 function renderSignin(){
   return `<div class="signin">
     <div style="display:flex;align-items:center;gap:12px">${ICON.logo}<h1 style="margin:0;font-size:24px;font-weight:400">KittenToDo</h1></div>
@@ -572,10 +641,11 @@ function render(){
   const app = $("#app");
   if (!configured() || !me()){ if (lastPage !== "signin"){ app.innerHTML = renderSignin(); bindSignin(); lastPage = "signin"; } return; }
   const y = scrollY, page = ui.page;
-  app.innerHTML = page === "settings" ? renderSettings() : renderDay();
+  app.innerHTML = page === "settings" ? renderSettings() : page === "inbox" ? renderInbox() : renderDay();
   if (lastPage === page) scrollTo(0, y);
   lastPage = page;
   if (page === "settings"){ bindSettings(); }
+  if (page === "inbox"){ bindInbox(); }
   setSync(syncing ? "busy" : lastSync ? "ok" : "");
   sv(LS.ui, {showDone:ui.showDone, showCarry:ui.showCarry});
 }
@@ -649,7 +719,7 @@ function openEditor(key, presetDate){
       <button class="btn" data-close>Cancel</button><button class="btn fill" id="e_save">Save</button></div>`);
   const M = $("#modal");
   M.querySelector("#e_owners").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; const id = b.dataset.v;
-    if (owners.has(id)){ if (owners.size > 1) owners.delete(id); } else owners.add(id);
+    if (owners.has(id)) owners.delete(id); else owners.add(id);
     M.querySelectorAll("#e_owners [data-v]").forEach(x => { const on = owners.has(x.dataset.v); x.classList.toggle("on", on); x.innerHTML = (on ? ICON.check : "") + esc(x.dataset.v === me() ? "Me" : person(x.dataset.v).name); }); };
   M.querySelector("#e_type").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; type = b.dataset.v; M.querySelectorAll("#e_type button").forEach(x => x.classList.toggle("on", x === b)); };
   M.querySelector("#e_ctx").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return;
@@ -660,12 +730,12 @@ function openEditor(key, presetDate){
     const title = M.querySelector("#e_title").value.trim(); if (!title){ M.querySelector("#e_title").focus(); return; }
     const rs = M.querySelector("#e_rep").value;
     const repeat = !rs ? null : rs === "d1" ? {every:1, unit:"day"} : rs === "w1" ? {every:1, unit:"week"} : rs === "w2" ? {every:2, unit:"week"} : {every:Math.max(2, +M.querySelector("#e_n").value || 3), unit:"day"};
-    const f = {title, type, owners:[...owners], context:ctx, execDate:M.querySelector("#e_date").value || curDate(), deadline:M.querySelector("#e_dl").value || null,
+    const f = {title, type, owners:[...owners], context:ctx, execDate:M.querySelector("#e_date").value || null, deadline:M.querySelector("#e_dl").value || null,
       time:M.querySelector("#e_time").value, hours:+M.querySelector("#e_hrs").value || 0, repeat, notes:M.querySelector("#e_notes").value};
-    if (f.type === "due" && !f.deadline) f.deadline = f.execDate;
+    if (f.type === "due" && !f.deadline && f.execDate) f.deadline = f.execDate;
     if (t){ Object.assign(t, f); t.updatedAt = now(); }
     else { data.tasks.push(Object.assign({id:uid(), createdBy:me(), createdAt:now(), updatedAt:now(), occ:{}, order:null, deleted:false}, f)); }
-    closeSheet(); commit(); toast(t ? "Saved" : `Added to ${f.execDate === today() ? "today" : fmtDay(f.execDate)}`);
+    closeSheet(); commit(); toast(isInbox(Object.assign({}, f, {deleted:false})) ? (t && !isInbox(t) ? "Saved" : "In the Inbox — plan it when you're ready") : t ? "Saved" : `Added to ${f.execDate === today() ? "today" : fmtDay(f.execDate)}`);
   };
   if (t){
     M.querySelector("#e_del").onclick = () => { if (!confirm(`Delete “${t.title}”${t.repeat ? " and every repeat" : ""}?`)) return; t.deleted = true; t.updatedAt = now(); closeSheet(); commit(); toast("Deleted"); };
@@ -689,7 +759,7 @@ function openReview(){
     .sort((a,b) => diffDays(b.t.deadline || b.date, a.t.deadline || a.date));
   const carry = carriedOver();
   const draw = () => sheet(`<div class="handle"></div><h2>Weekly review</h2><p style="margin:0;font-size:13px;color:#434840">Week of ${fmtShort(ws)}</p>
-    <div>${REVIEW_ITEMS.map((x,i) => { const on = rv()[`${m}:${i}`]?.v; return `<button class="row" style="padding:0 4px;gap:12px" data-rv="${i}"><span class="cb ${on ? "on" : ""}" style="color:#fff">${on ? ICON.check : ""}</span><span style="flex:1;font-size:15px">${esc(x)}</span></button>`; }).join("")}</div>
+    <div>${REVIEW_ITEMS.map((x,i) => { const on = rv()[`${m}:${i}`]?.v; return `<button class="row" style="padding:0 4px;gap:12px" data-rv="${i}"><span class="cb ${on ? "on" : ""}" style="color:#fff">${on ? ICON.check : ""}</span><span style="flex:1;font-size:15px">${esc(i === 0 ? `${x} (${inboxItems().length})` : x)}</span></button>`; }).join("")}</div>
     <p class="plab" style="margin:0">Deadlines in the next two weeks</p>
     <div style="display:flex;flex-direction:column;gap:6px">${upcoming.map(i => `<div class="card" style="min-height:48px"><div class="body"><div class="ttl">${esc(i.t.title)}</div><div class="sub">${i.t.type === "due" ? `<span class="chip due">Due ${fmtShort(i.date)}</span>` : `deadline ${fmtShort(i.t.deadline)} · planned ${fmtShort(i.date)}`}</div></div></div>`).join("") || `<p style="margin:0;color:#434840;font-size:14px">Nothing due.</p>`}</div>
     <p style="margin:0;font-size:14px;color:#434840">${carry.length} carried over from earlier days.</p>
@@ -754,7 +824,7 @@ $("#modal").addEventListener("click", e => {
   const rv = e.target.closest("[data-rv]"); if (rv && reviewToggle){ reviewToggle(rv.dataset.rv); return; }
   if (e.target.classList.contains("scrim") || e.target.closest("[data-close]")){ closeSheet(); if (ui.page === "settings") render(); }
 });
-let toastT; function toast(m){ let el = $(".toast"); if (!el){ el = document.createElement("div"); el.className = "toast"; el.setAttribute("role","status"); document.body.appendChild(el); } el.textContent = m; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 2400); }
+let toastT; function toast(m){ let el = $(".toast"); if (!el){ el = document.createElement("div"); el.className = "toast"; el.setAttribute("role","status"); document.body.appendChild(el); } el.textContent = m; el.classList.toggle("up", !!$("#modal").innerHTML); clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 2400); }
 
 /* ================= drag (reorder + move to day) ================= */
 let drag = null;
@@ -828,6 +898,8 @@ $("#app").addEventListener("click", e => {
   const dh = e.target.closest("[data-delhabit]"); if (dh){ const h = data.habits.find(x => x.id === dh.dataset.delhabit); if (h && confirm(`Remove “${h.title}” from daily tasks?`)){ h.active = false; h.updatedAt = now(); commit(); } return; }
   if (e.target.closest("#avatarBtn")){ ui.page = "settings"; scrollTo(0,0); return render(); }
   if (e.target.closest("#fab")) return openEditor(null, curDate());
+  if (e.target.closest("#inboxBtn")){ ui.page = "inbox"; scrollTo(0,0); return render(); }
+  const ib = e.target.closest(".ib"); if (ib && act === "plan") return openPlan(ib.dataset.iid);
   switch (act){
     case "prev": ui.date = addDays(curDate(), -1); if (ui.date === today()) ui.date = null; return render();
     case "next": ui.date = addDays(curDate(), 1); if (ui.date === today()) ui.date = null; return render();
