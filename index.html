@@ -103,7 +103,7 @@ main{padding:10px 16px calc(184px + env(safe-area-inset-bottom));display:flex;fl
 .repc .dw{width:34px;height:34px;border-radius:17px;border:1px solid #74796F;font-size:13px;font-weight:500;color:var(--ink2)}
 .repc .dw.on{background:var(--pri);border-color:var(--pri);color:#fff}
 #e_save:disabled{opacity:.38}
-.kit{position:fixed;left:0;top:0;width:56px;height:58px;margin:-29px 0 0 -28px;pointer-events:none;z-index:95;will-change:transform,opacity}
+.kit{position:fixed;left:0;top:0;width:112px;height:116px;margin:-58px 0 0 -56px;pointer-events:none;z-index:95;will-change:transform,opacity}
 .daybar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surf1);display:flex;gap:2px;padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
 .day{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 6px;border-radius:16px;color:var(--ink2);min-height:70px}
 .day.sel{background:var(--sec);color:var(--onSec)}
@@ -1064,31 +1064,46 @@ function kittenSVG(c){ // seen from above and behind: head points the way it run
   const f2 = `<path d="M22 36.5 C23 40.5 27.5 41 28.5 38" fill="none" stroke="${c.body}" stroke-width="3.2" stroke-linecap="round"/>
     ${paw(17.2, 21)}${paw(26.8, 23)}${paw(17.6, 33)}${paw(26.4, 31)}
     <ellipse cx="22" cy="27" rx="8.4" ry="9.6" fill="${c.body}"/>${marks}${head.replace(/cy="12.4"/, 'cy="13.4"')}`;
-  return `<svg viewBox="0 0 44 46" width="56" height="58" aria-hidden="true"><g stroke="rgba(25,29,25,.28)" stroke-width=".7"><g class="f1">${f1}</g><g class="f2">${f2}</g></g></svg>`;
+  return `<svg viewBox="0 0 44 46" width="112" height="116" aria-hidden="true"><g stroke="rgba(25,29,25,.28)" stroke-width=".7"><g class="f1">${f1}</g><g class="f2">${f2}</g></g></svg>`;
 }
 function kittenBurst(x, y){
   if (prefs().burst === false) return;
   if (matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const n = 4 + Math.floor(Math.random() * 2), base = Math.random() * 360;
+  const n = 4 + Math.floor(Math.random() * 2), base = Math.random() * 360, turner = Math.floor(Math.random() * n);
   for (let i = 0; i < n; i++){
     const el = document.createElement("div"); el.className = "kit";
     el.innerHTML = kittenSVG(COATS[Math.floor(Math.random() * COATS.length)]);
     const speed = .6 + Math.random() * .9;                       // 0.6 (trot) … 1.5 (sprint)
-    const ang = (base + i * 360 / n + (Math.random() * 70 - 35)) * Math.PI / 180;
-    const dist = 150 + 190 * speed * (.8 + Math.random() * .4), dur = 1150 / speed;
+    const deg = base + i * 360 / n + (Math.random() * 70 - 35), ang = deg * Math.PI / 180;
+    const dist = 220 + 260 * speed * (.8 + Math.random() * .4), dur = 1300 / speed;
     el.style.setProperty("--gait", Math.round(190 / speed) + "ms");  // faster kittens move their legs faster
     el.style.setProperty("--gdelay", -Math.round(Math.random() * 200) + "ms");
     document.body.appendChild(el);
-    const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist, rot = ang * 180 / Math.PI + 90, sc = .85 + Math.random() * .3;
-    const wob = Math.random() * 14 - 7, start = 30 + Math.random() * 120;   // each startles at a slightly different moment
+    const sc = .85 + Math.random() * .3, wob = Math.random() * 14 - 7, start = 30 + Math.random() * 120;
+    const P = (px, py, r, o, op) => ({transform:`translate(${px}px,${py}px) rotate(${r}deg) scale(${sc})`, opacity:op, offset:o});
+    let frames;
+    if (i === turner){ // this one changes its mind halfway: swerves 60–110° to one side and keeps running
+      const turn = (60 + Math.random() * 50) * (Math.random() < .5 ? -1 : 1), deg2 = deg + turn, ang2 = deg2 * Math.PI / 180;
+      const d1 = dist * .45, d2 = dist * .75, mx = x + Math.cos(ang) * d1, my = y + Math.sin(ang) * d1;
+      const ex = mx + Math.cos(ang2) * d2, ey = my + Math.sin(ang2) * d2;
+      frames = [
+        {transform:`translate(${x}px,${y}px) rotate(${deg + 90}deg) scale(${sc * .5})`, opacity:0, offset:0},
+        P(x + Math.cos(ang) * d1 * .1, y + Math.sin(ang) * d1 * .1, deg + 90, .08, 1),
+        P(mx, my, deg + 90, .42, 1),
+        P(mx + Math.cos((deg + turn / 2) * Math.PI / 180) * 18, my + Math.sin((deg + turn / 2) * Math.PI / 180) * 18, deg + 90 + turn * .6, .5, 1),
+        P(mx + Math.cos(ang2) * d2 * .5, my + Math.sin(ang2) * d2 * .5, deg2 + 90, .75, 1),
+        P(ex, ey, deg2 + 90, 1, 0)];
+    } else {
+      const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist, rot = deg + 90;
+      frames = [
+        {transform:`translate(${x}px,${y}px) rotate(${rot}deg) scale(${sc * .5})`, opacity:0, offset:0},
+        P(x + dx * .04, y + dy * .04, rot, .1, 1),
+        P(x + dx * .5, y + dy * .5, rot + wob, .55, 1),
+        P(x + dx * .85, y + dy * .85, rot - wob / 2, .85, .9),
+        P(x + dx, y + dy, rot, 1, 0)];
+    }
     if (!el.animate){ el.remove(); continue; }
-    el.animate([
-      {transform:`translate(${x}px,${y}px) rotate(${rot}deg) scale(${sc * .5})`, opacity:0},
-      {transform:`translate(${x + dx * .04}px,${y + dy * .04}px) rotate(${rot}deg) scale(${sc})`, opacity:1, offset:.1},
-      {transform:`translate(${x + dx * .5}px,${y + dy * .5}px) rotate(${rot + wob}deg) scale(${sc})`, opacity:1, offset:.55},
-      {transform:`translate(${x + dx * .85}px,${y + dy * .85}px) rotate(${rot - wob / 2}deg) scale(${sc})`, opacity:.9, offset:.85},
-      {transform:`translate(${x + dx}px,${y + dy}px) rotate(${rot}deg) scale(${sc})`, opacity:0}
-    ], {duration:dur, delay:start, easing:"cubic-bezier(.25,.6,.45,1)", fill:"both"}).onfinish = () => el.remove();
+    el.animate(frames, {duration:i === turner ? dur * 1.25 : dur, delay:start, easing:"cubic-bezier(.25,.6,.45,1)", fill:"both"}).onfinish = () => el.remove();
   }
 }
 
