@@ -1069,7 +1069,7 @@ function kittenSVG(c){ // seen from above and behind: head points the way it run
 function kittenBurst(x, y){
   if (prefs().burst === false) return;
   if (matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const n = 4 + Math.floor(Math.random() * 2), base = Math.random() * 360, turner = Math.floor(Math.random() * n);
+  const n = 4 + Math.floor(Math.random() * 2), base = Math.random() * 360, straight = Math.floor(Math.random() * n);
   for (let i = 0; i < n; i++){
     const el = document.createElement("div"); el.className = "kit";
     el.innerHTML = kittenSVG(COATS[Math.floor(Math.random() * COATS.length)]);
@@ -1082,16 +1082,17 @@ function kittenBurst(x, y){
     const sc = .85 + Math.random() * .3, wob = Math.random() * 14 - 7, start = 30 + Math.random() * 120;
     const P = (px, py, r, o, op) => ({transform:`translate(${px}px,${py}px) rotate(${r}deg) scale(${sc})`, opacity:op, offset:o});
     let frames;
-    if (i === turner){ // this one changes its mind halfway: swerves 60–110° to one side and keeps running
-      const turn = (60 + Math.random() * 50) * (Math.random() < .5 ? -1 : 1), deg2 = deg + turn, ang2 = deg2 * Math.PI / 180;
-      const d1 = dist * .45, d2 = dist * .75, mx = x + Math.cos(ang) * d1, my = y + Math.sin(ang) * d1;
+    const swerve = i !== straight;   // all but one change their mind mid-run
+    if (swerve){ // each swerves 35–110° to a random side, at its own moment
+      const turn = (35 + Math.random() * 75) * (Math.random() < .5 ? -1 : 1), deg2 = deg + turn, ang2 = deg2 * Math.PI / 180, tp = .3 + Math.random() * .3;
+      const d1 = dist * (.25 + tp * .4), d2 = dist * .75, mx = x + Math.cos(ang) * d1, my = y + Math.sin(ang) * d1;
       const ex = mx + Math.cos(ang2) * d2, ey = my + Math.sin(ang2) * d2;
       frames = [
         {transform:`translate(${x}px,${y}px) rotate(${deg + 90}deg) scale(${sc * .5})`, opacity:0, offset:0},
         P(x + Math.cos(ang) * d1 * .1, y + Math.sin(ang) * d1 * .1, deg + 90, .08, 1),
-        P(mx, my, deg + 90, .42, 1),
-        P(mx + Math.cos((deg + turn / 2) * Math.PI / 180) * 18, my + Math.sin((deg + turn / 2) * Math.PI / 180) * 18, deg + 90 + turn * .6, .5, 1),
-        P(mx + Math.cos(ang2) * d2 * .5, my + Math.sin(ang2) * d2 * .5, deg2 + 90, .75, 1),
+        P(mx, my, deg + 90, tp, 1),
+        P(mx + Math.cos((deg + turn / 2) * Math.PI / 180) * 18, my + Math.sin((deg + turn / 2) * Math.PI / 180) * 18, deg + 90 + turn * .6, tp + .08, 1),
+        P(mx + Math.cos(ang2) * d2 * .5, my + Math.sin(ang2) * d2 * .5, deg2 + 90, tp + .08 + (1 - tp - .08) * .5, 1),
         P(ex, ey, deg2 + 90, 1, 0)];
     } else {
       const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist, rot = deg + 90;
@@ -1103,7 +1104,7 @@ function kittenBurst(x, y){
         P(x + dx, y + dy, rot, 1, 0)];
     }
     if (!el.animate){ el.remove(); continue; }
-    el.animate(frames, {duration:i === turner ? dur * 1.25 : dur, delay:start, easing:"cubic-bezier(.25,.6,.45,1)", fill:"both"}).onfinish = () => el.remove();
+    el.animate(frames, {duration:swerve ? dur * 1.25 : dur, delay:start, easing:"cubic-bezier(.25,.6,.45,1)", fill:"both"}).onfinish = () => el.remove();
   }
 }
 
