@@ -52,6 +52,9 @@ main{padding:10px 16px calc(184px + env(safe-area-inset-bottom));display:flex;fl
 .labrow .lab{margin:4px 4px 0}
 .sortbtn{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;color:var(--pri);padding:4px 8px;border-radius:14px;min-height:28px}
 .sortbtn:active{background:var(--surf1)}
+.sortbtn.on{background:#6A1B6E;color:#FFFFFF}
+.sortbtn.on:active{background:#561558}
+.card.shrink{transition:transform .5s cubic-bezier(.4,0,.6,1),opacity .5s ease-in;transform:scale(0);opacity:0}
 
 .card{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 6px 10px 14px;min-height:56px}
 .card.ev{background:var(--ev);padding:10px 14px}
@@ -533,6 +536,7 @@ const ICON = {
   back:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="#191D19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   check:`<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   grip:`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="1.6" fill="#74796F"/><circle cx="15" cy="7" r="1.6" fill="#74796F"/><circle cx="9" cy="12" r="1.6" fill="#74796F"/><circle cx="15" cy="12" r="1.6" fill="#74796F"/><circle cx="9" cy="17" r="1.6" fill="#74796F"/><circle cx="15" cy="17" r="1.6" fill="#74796F"/></svg>`,
+  filter:`<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
   inbox:`<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l2.2-7.2A1.5 1.5 0 0 1 7.6 4.8h8.8a1.5 1.5 0 0 1 1.4 1L20 13v5.2a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 18.2z" fill="none" stroke="#1F4434" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 13h4.5l1.3 2.2h4.4L15.5 13H20" fill="none" stroke="#1F4434" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
   plusw:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/></svg>`,
   sort:`<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h8M4 17h5M18 6v12M15 15l3 3 3-3" fill="none" stroke="#3D6A56" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -606,13 +610,17 @@ function renderDay(){
   const meal = p.dinner ? mealFor(date) : null;
   const daily = (habits.length || p.dinner) ? `<div class="daily">${habits.length ? `<div class="habrow">` : ""}${habits.map(h => `<button class="hab ${hl[h.id]?.v ? "on" : ""}" data-habit="${h.id}">${hl[h.id]?.v ? "✓ " : ""}${esc(h.title)}</button>`).join("")}${habits.length ? "</div>" : ""}
     ${p.dinner ? `<div class="dinner"><button data-act="meal">Dinner · ${meal ? esc(meal.text) : `<span style="color:#74796F">tap to add</span>`}</button>${meal && meal.url ? `<a href="${esc(meal.url)}" target="_blank" rel="noopener" class="chip with" style="text-decoration:none">recipe</a>` : ""}</div>` : ""}</div>` : "";
-  const waitI = itemsFor(date).filter(i => i.kind === "task" && i.t.waiting && !(i.t.owners.includes(me()) && isDone(i.key)));
-  const timed = timedList(date).filter(i => !(i.kind === "task" && i.t.waiting)), any = anytimeList(date).filter(i => !i.t.waiting);
+  const cf = ui.ctx || "", ctxOK = i => i.kind !== "task" || !cf || (cf === "__none" ? !i.t.context : i.t.context === cf);
+  const dayCtx = [...new Set(itemsFor(date).filter(i => i.kind === "task").map(i => i.t.context || "__none"))];
+  const waitI = itemsFor(date).filter(i => i.kind === "task" && i.t.waiting && !(i.t.owners.includes(me()) && isDone(i.key))).filter(ctxOK);
+  const timed = timedList(date).filter(i => !(i.kind === "task" && i.t.waiting)).filter(ctxOK), any = anytimeList(date).filter(i => !i.t.waiting).filter(ctxOK);
   const anyOpen = any.filter(i => !(i.t.owners.includes(me()) ? isDone(i.key) : false)), anyDone = any.filter(i => i.t.owners.includes(me()) && isDone(i.key));
   let list = daily + timed.map(i => cardHTML(i)).join("");
-  if (any.length || !timed.length) list += `<div class="labrow"><p class="lab">Anytime</p>${any.length > 1 ? `<button class="sortbtn" data-act="sort" aria-label="Sort Anytime tasks (now: ${SORTS[ui.sort || "order"]})">${ICON.sort}${SORTS[ui.sort || "order"]}</button>` : ""}</div>`;
+  const ctxLbl = cf === "__none" ? "No context" : cf;
+  const filtBtn = (cf || dayCtx.length > 1) ? `<button class="sortbtn ${cf ? "on" : ""}" data-act="ctxfilter" aria-label="${cf ? `Showing only ${esc(ctxLbl)}. Change filter` : "Filter by context"}">${ICON.filter}${cf ? esc(ctxLbl) + " ✕" : "Context"}</button>` : "";
+  if (any.length || !timed.length || cf) list += `<div class="labrow"><p class="lab">Anytime</p><span style="display:flex;gap:2px">${filtBtn}${any.length > 1 ? `<button class="sortbtn" data-act="sort" aria-label="Sort Anytime tasks (now: ${SORTS[ui.sort || "order"]})">${ICON.sort}${SORTS[ui.sort || "order"]}</button>` : ""}</span></div>`;
   list += anyOpen.map(i => cardHTML(i)).join("");
-  if (!any.length && !timed.length && !waitI.length) list += `<div class="empty">Nothing planned. Tap + to add a task.</div>`;
+  if (!any.length && !timed.length && !waitI.length) list += cf ? `<div class="empty">No ${esc(ctxLbl)} tasks today. <button class="textbtn" data-act="ctxclear" style="display:inline">Show all</button></div>` : `<div class="empty">Nothing planned. Tap + to add a task.</div>`;
   if (anyDone.length) list += ui.showDone ? `<button class="textbtn" data-act="hidedone">Hide ${anyDone.length} done</button>` + anyDone.map(i => cardHTML(i)).join("") : `<button class="textbtn" data-act="showdone">Show ${anyDone.length} done</button>`;
   if (waitI.length) list += `<p class="lab">Waiting (${waitI.length})</p>` + waitI.map(i => cardHTML(i)).join("");
   let bar = "";
@@ -711,7 +719,7 @@ function render(){
   if (page === "settings"){ bindSettings(); }
   if (page === "inbox"){ bindInbox(); }
   setSync(syncing ? "busy" : lastSync ? "ok" : "");
-  sv(LS.ui, {showDone:ui.showDone, showCarry:ui.showCarry, sort:ui.sort || "order"});
+  sv(LS.ui, {showDone:ui.showDone, showCarry:ui.showCarry, sort:ui.sort || "order", ctx:ui.ctx || ""});
 }
 
 /* ================= sign in ================= */
@@ -1155,7 +1163,15 @@ $("#app").addEventListener("click", e => {
   const card = e.target.closest(".card"), act = e.target.closest("[data-act]")?.dataset.act;
   if (suppressClick){ suppressClick = false; return; }
   if (card && act === "waittag") return openWaiting(card.dataset.key);
-  if (card && act === "done"){ const r = card.getBoundingClientRect(), on = !isDone(card.dataset.key); toggleDone(card.dataset.key); if (on) kittenBurst(r.left + r.width / 2, r.top + r.height / 2); return; }
+  if (card && act === "done"){
+    const key = card.dataset.key, r = card.getBoundingClientRect(), on = !isDone(key);
+    const calm = prefs().burst === false || (matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (on && calm){ // no kittens: the card shrinks away over half a second so the check-off still registers
+      if (card.classList.contains("shrink")) return;
+      card.querySelector(".cb")?.classList.add("on"); void card.offsetWidth; card.classList.add("shrink");
+      setTimeout(() => toggleDone(key), 500); return;
+    }
+    toggleDone(key); if (on) kittenBurst(r.left + r.width / 2, r.top + r.height / 2); return; }
   if (card && act === "edit") return openEditor(card.dataset.key);
   if (card && act === "evinfo") return openEventInfo(card.dataset.key);
   const hb = e.target.closest("[data-habit]"); if (hb) return toggleHabit(curDate(), hb.dataset.habit);
@@ -1172,6 +1188,16 @@ $("#app").addEventListener("click", e => {
     case "prev": ui.date = addDays(curDate(), -1); if (ui.date === today()) ui.date = null; return render();
     case "next": ui.date = addDays(curDate(), 1); if (ui.date === today()) ui.date = null; return render();
     case "meal": { const date = curDate(), cur = data.logs.meals[date]?.dinner?.v || ""; const v = prompt(`Dinner for ${fmtDay(date)} (leave empty to use the meal plan)`, cur); if (v === null) return; data.logs.meals[date] ||= {}; data.logs.meals[date].dinner = {v:v.trim(), t:now()}; return commit(); }
+    case "ctxclear": ui.ctx = ""; return render();
+    case "ctxfilter": {
+      if (ui.ctx){ ui.ctx = ""; return render(); }
+      const d = curDate(), cnt = {};
+      itemsFor(d).filter(i => i.kind === "task" && visibleTask(i.t)).forEach(i => { const c = i.t.context || "__none"; cnt[c] = (cnt[c] || 0) + 1; });
+      const keys = Object.keys(cnt).sort((a, b) => a === "__none" ? 1 : b === "__none" ? -1 : a.localeCompare(b));
+      sheet(`<div class="handle"></div><h2>Show only</h2><div class="chips" id="cf_list">${keys.map(k => `<button class="fc" data-v="${esc(k)}">${esc(k === "__none" ? "No context" : k)} <span style="color:#74796F">${cnt[k]}</span></button>`).join("")}</div><div class="btns"><span style="flex:1"></span><button class="btn" data-close>Cancel</button></div>`);
+      $("#cf_list").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; ui.ctx = b.dataset.v; closeSheet(); render(); };
+      return;
+    }
     case "sort": { const ks = Object.keys(SORTS), i = ks.indexOf(ui.sort || "order"); ui.sort = ks[(i + 1) % ks.length]; return render(); }
     case "showdone": ui.showDone = true; return render();
     case "hidedone": ui.showDone = false; return render();
